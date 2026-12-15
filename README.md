@@ -6,8 +6,27 @@
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://github.com/ansrazm/neraca/actions/workflows/ci.yml"><img src="https://github.com/ansrazm/neraca/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Java-21-orange" alt="Java 21">
+  <img src="https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F" alt="Spring Boot 3.5">
+  <img src="https://img.shields.io/badge/PostgreSQL-16-336791" alt="PostgreSQL 16">
+</p>
+
 **Neraca** (Indonesian for "balance") is a double-entry ledger and money-transfer service in Java.
 The core (`domain/`, `service/`, `repository/`) is plain Java with no framework; a thin Spring Boot layer exposes it as a REST API.
+
+## Quick start
+
+Only Docker is needed (no JDK or Maven on the host):
+
+```bash
+docker compose up --build     # API + PostgreSQL 16
+```
+
+Open <http://localhost:8080>. It redirects to the **Swagger UI**, where every endpoint can be tried in the browser. The OpenAPI document is at `/v3/api-docs`.
+
+To see idempotency at work: create two accounts, then send `POST /transfers` twice with the same `Idempotency-Key`. The second call returns the original transfer and the balance changes only once.
 
 ## What it guarantees
 
@@ -29,6 +48,8 @@ mvn spring-boot:run     # start the API on http://localhost:8080
 ```
 
 ## REST API
+
+Interactive docs: Swagger UI at `/swagger-ui.html` (the server root redirects there), OpenAPI JSON at `/v3/api-docs`.
 
 | Method | Path | Notes |
 |---|---|---|
@@ -56,7 +77,7 @@ Errors are `application/problem+json`: 400 invalid input, 404 unknown account, 4
 The schema lives in `src/main/resources/db/migration/V1__init.sql` and is applied by Flyway. The database enforces the invariants itself: `UNIQUE(idempotency_key)`, no negative balances, one DEBIT and one CREDIT per transfer, and append-only `transfers` / `ledger_entries` (triggers reject UPDATE and DELETE).
 
 ```bash
-docker compose up -d                                          # local PostgreSQL 16
+docker compose up -d db                                       # local PostgreSQL 16 only
 mvn spring-boot:run -Dspring-boot.run.profiles=postgres       # Flyway migrates on startup
 docker compose exec db psql -U neraca -c '\dt'                # inspect the tables
 ```
@@ -82,6 +103,7 @@ src/main/java/dev/azmcode/ledger/
   service/      TransferService, AccountService
   web/          Spring controllers, DTOs, exception handler
   config/       bean wiring
+Dockerfile, docker-compose.yml, scripts/smoke-test.sh   container build and end-to-end smoke test
 src/test/java/  LedgerTests (dependency-free scenarios), JUnit + MockMvc API tests
 ```
 
@@ -96,3 +118,5 @@ src/test/java/  LedgerTests (dependency-free scenarios), JUnit + MockMvc API tes
 - [x] Spring Boot REST API (`POST /transfers` with an `Idempotency-Key` header)
 - [x] PostgreSQL + Flyway; `UNIQUE(idempotency_key)`; `SELECT ... FOR UPDATE` with the same lock ordering
 - [x] JUnit 5 + Testcontainers (`PostgresIntegrationTest`), GitHub Actions CI
+- [x] OpenAPI / Swagger UI (springdoc)
+- [x] Multi-stage Dockerfile and `docker compose up --build`; CI builds the image and runs `scripts/smoke-test.sh` against it

@@ -18,3 +18,14 @@ jobs:
       # Docker is preinstalled on ubuntu-latest, so the Testcontainers tests run for real.
       - name: Build and test
         run: mvn -B verify
+      # Builds the Dockerfile, starts API + PostgreSQL and replays an idempotent transfer end to end.
+      - name: Docker smoke test
+        run: |
+          docker compose up -d --build --wait
+          bash scripts/smoke-test.sh
+      - name: Compose logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop containers
+        if: always()
+        run: docker compose down -v
