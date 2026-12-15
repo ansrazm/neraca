@@ -69,6 +69,11 @@ public class LedgerTests {
 
     // ---- tests ----------------------------------------------------------
     public static void main(String[] args) {
+        System.exit(runAll() == 0 ? 0 : 1);
+    }
+
+    /** Runs every scenario and returns the number of failures (used by main and by the JUnit bridge). */
+    public static int runAll() {
         Map<String, Runnable> tests = new LinkedHashMap<>();
 
         tests.put("transfer moves money and writes balanced double entries", () -> {
@@ -246,6 +251,6 @@ public class LedgerTests {
             }
         }
         System.out.println("\n" + (tests.size() - failed) + "/" + tests.size() + " passed");
-        System.exit(failed == 0 ? 0 : 1);
+        return failed;
     }
 }

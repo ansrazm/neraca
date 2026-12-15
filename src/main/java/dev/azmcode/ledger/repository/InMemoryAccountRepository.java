@@ -10,5 +10,7 @@ public class InMemoryAccountRepository implements AccountRepository {
 
     @Override public void save(Account account) { accounts.put(account.id(), account); }
 
+    @Override public boolean createIfAbsent(Account account) { return accounts.putIfAbsent(account.id(), account) == null; }
+
     @Override public Optional<Account> findById(String id) { return Optional.ofNullable(accounts.get(id)); }
 }
