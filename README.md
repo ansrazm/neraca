@@ -61,7 +61,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=postgres       # Flyway migrates 
 docker compose exec db psql -U neraca -c '\dt'                # inspect the tables
 ```
 
-For now the `postgres` profile only creates the schema; the repositories are still in-memory until the JDBC implementations land.
+With the `postgres` profile, accounts and ledger reads are stored in PostgreSQL (`JdbcAccountRepository`, `JdbcLedgerRepository`) and survive restarts. `POST /transfers` is disabled under this profile until the JDBC transfer path (row locks in ascending account-id order, `ON CONFLICT` idempotency) lands in the next step.
 
 Tests include concurrency scenarios: 64 threads sending transfers in opposite directions (no deadlock, total conserved), 50 threads replaying one idempotency key (executed exactly once), and 40 threads racing to overdraw one account (balance never negative).
 
@@ -70,7 +70,7 @@ Tests include concurrency scenarios: 64 threads sending transfers in opposite di
 ```
 src/main/java/dev/azmcode/ledger/
   domain/       Money, Account, Transfer, LedgerEntry, exceptions
-  repository/   ports (interfaces) + in-memory implementations
+  repository/   ports (interfaces) + in-memory implementations; jdbc/ = PostgreSQL implementations
   service/      TransferService, AccountService
   web/          Spring controllers, DTOs, exception handler
   config/       bean wiring

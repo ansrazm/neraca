@@ -4,6 +4,7 @@ import dev.azmcode.ledger.domain.Money;
 import dev.azmcode.ledger.domain.Transfer;
 import dev.azmcode.ledger.domain.TransferCommand;
 import dev.azmcode.ledger.service.TransferService;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+// TEMPORARY: disabled under the postgres profile until the JDBC transfer path lands (patch 2b-2b).
+@Profile("!postgres")
 @RestController
 @RequestMapping("/transfers")
 public class TransferController {
