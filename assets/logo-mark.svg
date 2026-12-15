@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Neraca logo">
+  <rect width="512" height="512" rx="112" fill="#0F172A"/>
+  <g stroke="#94A3B8" stroke-width="8" stroke-linecap="round" fill="none">
+    <path d="M120 208 L72 300 M120 208 L168 300"/>
+    <path d="M392 208 L344 300 M392 208 L440 300"/>
+  </g>
+  <path d="M72 300 H168 Q168 344 120 344 Q72 344 72 300 Z" fill="#F59E0B"/>
+  <path d="M344 300 H440 Q440 344 392 344 Q344 344 344 300 Z" fill="#2DD4BF"/>
+  <path d="M256 224 L212 384 H300 Z" fill="#E2E8F0"/>
+  <rect x="164" y="384" width="184" height="26" rx="13" fill="#E2E8F0"/>
+  <rect x="96" y="196" width="320" height="24" rx="12" fill="#F8FAFC"/>
+  <circle cx="256" cy="208" r="24" fill="#0F172A" stroke="#F8FAFC" stroke-width="10"/>
+</svg>
