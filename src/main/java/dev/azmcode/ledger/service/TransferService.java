@@ -6,10 +6,8 @@ import dev.azmcode.ledger.repository.LedgerRepository;
 import dev.azmcode.ledger.repository.TransferRepository;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Moves money between two accounts atomically.
@@ -24,8 +22,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *    is written, so a failed transfer leaves no trace.
  *  - Double-entry: each transfer appends exactly one DEBIT and one CREDIT entry of equal amount.
  *
- * Known limitation: the per-key JVM locks below are never evicted. They only save work inside one
- * process; correctness across processes comes from the database constraint, not from them.
+ * The JVM lock below is striped (a fixed number of monitors chosen by key hash), so memory stays bounded
+ * however many distinct keys arrive. It only saves work inside one process; correctness across processes
+ * comes from the database constraint, not from it.
  */
 public class TransferService {
 
@@ -34,7 +33,9 @@ public class TransferService {
     private final LedgerRepository ledger;
     private final Clock clock;
     private final Atomic atomic;
-    private final Map<String, Object> keyLocks = new ConcurrentHashMap<>();
+    private static final int LOCK_STRIPES = 256;
+
+    private final Object[] keyLocks = newStripes();
 
     public TransferService(AccountRepository accounts, TransferRepository transfers,
                            LedgerRepository ledger, Clock clock) {
@@ -51,7 +52,7 @@ public class TransferService {
     }
 
     public Transfer transfer(TransferCommand cmd) {
-        Object keyLock = keyLocks.computeIfAbsent(cmd.idempotencyKey(), k -> new Object());
+        Object keyLock = keyLocks[Math.floorMod(cmd.idempotencyKey().hashCode(), LOCK_STRIPES)];
         // The JVM lock is taken outside the transaction so a same-key retry in this process only starts
         // after the first one has committed.
         synchronized (keyLock) {
@@ -63,6 +64,14 @@ public class TransferService {
                 return execute(cmd);
             });
         }
+    }
+
+    private static Object[] newStripes() {
+        Object[] stripes = new Object[LOCK_STRIPES];
+        for (int i = 0; i < stripes.length; i++) {
+            stripes[i] = new Object();
+        }
+        return stripes;
     }
 
     private Transfer replay(Transfer existing, TransferCommand cmd) {

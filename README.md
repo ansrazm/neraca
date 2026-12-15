@@ -87,7 +87,7 @@ src/test/java/  LedgerTests (dependency-free scenarios), JUnit + MockMvc API tes
 
 ## Known limitations (intentional for this phase)
 
-- The default profile keeps state in memory only; use the `postgres` profile for persistence. Per-key JVM locks are never evicted (the database constraint, not these locks, guarantees idempotency).
+- The default profile keeps state in memory only; use the `postgres` profile for persistence. The in-process per-key lock is striped (256 monitors), so memory stays bounded; the database constraint, not that lock, guarantees idempotency.
 - Single currency per transfer; no FX.
 - Failed transfers are not recorded, so retrying a failed key re-executes it.
 
