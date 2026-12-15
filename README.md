@@ -51,6 +51,18 @@ curl -X POST localhost:8080/transfers -H "Content-Type: application/json" \
 
 Errors are `application/problem+json`: 400 invalid input, 404 unknown account, 409 key reused with a different payload (or duplicate account), 422 insufficient funds.
 
+## PostgreSQL (in progress)
+
+The schema lives in `src/main/resources/db/migration/V1__init.sql` and is applied by Flyway. The database enforces the invariants itself: `UNIQUE(idempotency_key)`, no negative balances, one DEBIT and one CREDIT per transfer, and append-only `transfers` / `ledger_entries` (triggers reject UPDATE and DELETE).
+
+```bash
+docker compose up -d                                          # local PostgreSQL 16
+mvn spring-boot:run -Dspring-boot.run.profiles=postgres       # Flyway migrates on startup
+docker compose exec db psql -U neraca -c '\dt'                # inspect the tables
+```
+
+For now the `postgres` profile only creates the schema; the repositories are still in-memory until the JDBC implementations land.
+
 Tests include concurrency scenarios: 64 threads sending transfers in opposite directions (no deadlock, total conserved), 50 threads replaying one idempotency key (executed exactly once), and 40 threads racing to overdraw one account (balance never negative).
 
 ## Structure
