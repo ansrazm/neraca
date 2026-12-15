@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
-# Dependency-free build + test (works with only a JDK 17+ installed).
+# Dependency-free build + test of the Stage 1 core (works with only a JDK 17+ installed).
+# This skips the Spring layer (web/, config/, NeracaApplication) and the JUnit tests.
+# Use `mvn test` to run everything, including the REST API tests.
 set -euo pipefail
 cd "$(dirname "$0")"
 rm -rf out && mkdir out
-javac -d out $(find src -name '*.java')
+SRC=$(find src -name '*.java' \
+    -not -path '*/web/*' -not -path '*/config/*' \
+    -not -name 'NeracaApplication.java' -not -name '*Test.java')
+javac -d out $SRC
 java -cp out dev.azmcode.ledger.LedgerTests

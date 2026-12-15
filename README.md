@@ -6,8 +6,8 @@
   </picture>
 </p>
 
-**Neraca** (Indonesian for "balance") is a double-entry ledger and money-transfer core in plain Java 17+, with no framework and no dependencies.
-Phase 1 of a banking-style service: the part that has to be correct before any REST or database layer is added.
+**Neraca** (Indonesian for "balance") is a double-entry ledger and money-transfer service in Java.
+The core (`domain/`, `service/`, `repository/`) is plain Java with no framework; a thin Spring Boot layer exposes it as a REST API.
 
 ## What it guarantees
 
@@ -23,8 +23,33 @@ Phase 1 of a banking-style service: the part that has to be correct before any R
 ## Run
 
 ```bash
-./run-tests.sh        # needs only a JDK 17+ (developed on JDK 21)
+mvn test                # everything: core scenarios + REST API tests (JDK 21, Maven 3.9+)
+mvn spring-boot:run     # start the API on http://localhost:8080
+./run-tests.sh          # core scenarios only, needs just a JDK (no Maven, no dependencies)
 ```
+
+## REST API
+
+| Method | Path | Notes |
+|---|---|---|
+| `POST` | `/accounts` | `{"id","openingBalance","currency"}` → 201; existing id → 409 |
+| `GET` | `/accounts/{id}` | balance |
+| `GET` | `/accounts/{id}/entries` | ledger entries for the account |
+| `POST` | `/transfers` | requires an `Idempotency-Key` header; `{"fromAccountId","toAccountId","amount","currency"}` |
+
+```bash
+curl -X POST localhost:8080/accounts -H "Content-Type: application/json" \
+  -d '{"id":"alice","openingBalance":1000,"currency":"IDR"}'
+curl -X POST localhost:8080/accounts -H "Content-Type: application/json" \
+  -d '{"id":"bob","openingBalance":0,"currency":"IDR"}'
+
+curl -X POST localhost:8080/transfers -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-1001" \
+  -d '{"fromAccountId":"alice","toAccountId":"bob","amount":250,"currency":"IDR"}'
+# repeat the same command: same transfer returned, money moves once
+```
+
+Errors are `application/problem+json`: 400 invalid input, 404 unknown account, 409 key reused with a different payload (or duplicate account), 422 insufficient funds.
 
 Tests include concurrency scenarios: 64 threads sending transfers in opposite directions (no deadlock, total conserved), 50 threads replaying one idempotency key (executed exactly once), and 40 threads racing to overdraw one account (balance never negative).
 
@@ -34,8 +59,10 @@ Tests include concurrency scenarios: 64 threads sending transfers in opposite di
 src/main/java/dev/azmcode/ledger/
   domain/       Money, Account, Transfer, LedgerEntry, exceptions
   repository/   ports (interfaces) + in-memory implementations
-  service/      TransferService
-src/test/java/  LedgerTests (dependency-free runner)
+  service/      TransferService, AccountService
+  web/          Spring controllers, DTOs, exception handler
+  config/       bean wiring
+src/test/java/  LedgerTests (dependency-free scenarios), JUnit + MockMvc API tests
 ```
 
 ## Known limitations (intentional for this phase)
@@ -46,6 +73,6 @@ src/test/java/  LedgerTests (dependency-free runner)
 
 ## Roadmap
 
-- [ ] Spring Boot REST API (`POST /transfers` with an `Idempotency-Key` header)
+- [x] Spring Boot REST API (`POST /transfers` with an `Idempotency-Key` header)
 - [ ] PostgreSQL + Flyway; `UNIQUE(idempotency_key)`; `SELECT ... FOR UPDATE` with the same lock ordering
 - [ ] JUnit 5 + Testcontainers, GitHub Actions CI
