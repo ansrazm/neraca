@@ -69,6 +69,10 @@ With the `postgres` profile, accounts, transfers and the ledger are stored in Po
 
 Tests include concurrency scenarios: 64 threads sending transfers in opposite directions (no deadlock, total conserved), 50 threads replaying one idempotency key (executed exactly once), and 40 threads racing to overdraw one account (balance never negative).
 
+### Integration tests against a real PostgreSQL
+
+`PostgresIntegrationTest` starts a throwaway `postgres:16-alpine` container with Testcontainers, applies the Flyway migration and drives `TransferService` through the JDBC repositories: rollback of failed transfers, one execution per idempotency key under 30 threads, and opposite transfers without deadlock. It is skipped automatically when Docker is not available, so `mvn test` still works without it. GitHub Actions (`.github/workflows/ci.yml`) runs `mvn verify` with Docker on every push and pull request.
+
 ## Structure
 
 ```
@@ -91,4 +95,4 @@ src/test/java/  LedgerTests (dependency-free scenarios), JUnit + MockMvc API tes
 
 - [x] Spring Boot REST API (`POST /transfers` with an `Idempotency-Key` header)
 - [x] PostgreSQL + Flyway; `UNIQUE(idempotency_key)`; `SELECT ... FOR UPDATE` with the same lock ordering
-- [ ] JUnit 5 + Testcontainers, GitHub Actions CI
+- [x] JUnit 5 + Testcontainers (`PostgresIntegrationTest`), GitHub Actions CI

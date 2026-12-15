@@ -85,6 +85,14 @@ public class TransferService {
         Account from = fromFirst ? first : second;
         Account to = fromFirst ? second : first;
 
+        // Another instance may have committed this key while we waited for the row locks. Under READ COMMITTED
+        // a fresh query now sees it, and the balances we just read already include its effect, so running our
+        // copy would wrongly fail (e.g. insufficient funds) instead of replaying the original transfer.
+        Optional<Transfer> committedMeanwhile = transfers.findByIdempotencyKey(cmd.idempotencyKey());
+        if (committedMeanwhile.isPresent()) {
+            return replay(committedMeanwhile.get(), cmd);
+        }
+
         if (!from.currency().equals(cmd.amount().currency()) || !to.currency().equals(cmd.amount().currency())) {
             throw new InvalidTransferException("currency mismatch between accounts and amount");
         }

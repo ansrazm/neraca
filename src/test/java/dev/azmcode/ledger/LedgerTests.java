@@ -308,6 +308,25 @@ public class LedgerTests {
             eq(0, ledger.findAll().size(), "no ledger entries");
         });
 
+        tests.put("key committed by another instance while we waited for the locks is replayed, not re-executed", () -> {
+            // The winner already drained the sender, so re-running our copy would fail with insufficient funds.
+            // The correct answer is the winner's transfer.
+            open("A", "50.00"); open("B", "100.00");
+            Transfer winner = new Transfer("winner-id", "late", "A", "B", idr("100.00"), Clock.systemUTC().instant());
+            TransferRepository late = new InMemoryTransferRepository() {
+                private int lookups;
+                @Override public java.util.Optional<Transfer> findByIdempotencyKey(String key) {
+                    return lookups++ == 0 ? java.util.Optional.empty() : java.util.Optional.of(winner);
+                }
+                @Override public boolean insertIfAbsent(Transfer t) {
+                    throw new AssertionError("must not try to insert once the winner is visible");
+                }
+            };
+            TransferService svc = new TransferService(accounts, late, ledger, Clock.systemUTC());
+            eq("winner-id", svc.transfer(cmd("late", "A", "B", "100.00")).id(), "winner is returned");
+            eq(0, ledger.findAll().size(), "no ledger entries written");
+        });
+
         int failed = 0;
         for (var entry : tests.entrySet()) {
             setUp();
