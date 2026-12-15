@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="Neraca" width="440">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg">
+    <img src="assets/logo-light.svg" alt="Neraca" width="440">
+  </picture>
 </p>
 
 **Neraca** (Indonesian for "balance") is a double-entry ledger and money-transfer core in plain Java 17+, with no framework and no dependencies.

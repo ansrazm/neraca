@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 256" role="img" aria-label="Neraca">
+  <g transform="translate(0,0) scale(0.5)">
+    <rect width="512" height="512" rx="112" fill="#0F172A"/>
+    <g stroke="#94A3B8" stroke-width="8" stroke-linecap="round" fill="none">
+      <path d="M120 208 L72 300 M120 208 L168 300"/>
+      <path d="M392 208 L344 300 M392 208 L440 300"/>
+    </g>
+    <path d="M72 300 H168 Q168 344 120 344 Q72 344 72 300 Z" fill="#F59E0B"/>
+    <path d="M344 300 H440 Q440 344 392 344 Q344 344 344 300 Z" fill="#2DD4BF"/>
+    <path d="M256 224 L212 384 H300 Z" fill="#E2E8F0"/>
+    <rect x="164" y="384" width="184" height="26" rx="13" fill="#E2E8F0"/>
+    <rect x="96" y="196" width="320" height="24" rx="12" fill="#F8FAFC"/>
+    <circle cx="256" cy="208" r="24" fill="#0F172A" stroke="#F8FAFC" stroke-width="10"/>
+  </g>
+  <text x="290" y="150" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="108" font-weight="700" fill="#0F172A" letter-spacing="-2">Neraca</text>
+  <text x="294" y="196" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="34" fill="#475569" letter-spacing="1">double-entry ledger core</text>
+</svg>
