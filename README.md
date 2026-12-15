@@ -51,7 +51,7 @@ curl -X POST localhost:8080/transfers -H "Content-Type: application/json" \
 
 Errors are `application/problem+json`: 400 invalid input, 404 unknown account, 409 key reused with a different payload (or duplicate account), 422 insufficient funds.
 
-## PostgreSQL (in progress)
+## PostgreSQL
 
 The schema lives in `src/main/resources/db/migration/V1__init.sql` and is applied by Flyway. The database enforces the invariants itself: `UNIQUE(idempotency_key)`, no negative balances, one DEBIT and one CREDIT per transfer, and append-only `transfers` / `ledger_entries` (triggers reject UPDATE and DELETE).
 
@@ -61,7 +61,11 @@ mvn spring-boot:run -Dspring-boot.run.profiles=postgres       # Flyway migrates 
 docker compose exec db psql -U neraca -c '\dt'                # inspect the tables
 ```
 
-With the `postgres` profile, accounts and ledger reads are stored in PostgreSQL (`JdbcAccountRepository`, `JdbcLedgerRepository`) and survive restarts. `POST /transfers` is disabled under this profile until the JDBC transfer path (row locks in ascending account-id order, `ON CONFLICT` idempotency) lands in the next step.
+With the `postgres` profile, accounts, transfers and the ledger are stored in PostgreSQL (`JdbcAccountRepository`, `JdbcTransferRepository`, `JdbcLedgerRepository`) and survive restarts. Each `POST /transfers` runs in one database transaction:
+
+- Both account rows are locked with `SELECT ... FOR UPDATE` in ascending account-id order, so opposite transfers cannot deadlock.
+- The transfer row is inserted with `ON CONFLICT (idempotency_key) DO NOTHING`. Whoever loses a race on the same key returns the winner's transfer (or 409 if the payload differs) and writes nothing.
+- Any error rolls back balances, transfer and ledger entries together.
 
 Tests include concurrency scenarios: 64 threads sending transfers in opposite directions (no deadlock, total conserved), 50 threads replaying one idempotency key (executed exactly once), and 40 threads racing to overdraw one account (balance never negative).
 
@@ -79,12 +83,12 @@ src/test/java/  LedgerTests (dependency-free scenarios), JUnit + MockMvc API tes
 
 ## Known limitations (intentional for this phase)
 
-- State is in memory only. Per-key idempotency locks are never evicted.
+- The default profile keeps state in memory only; use the `postgres` profile for persistence. Per-key JVM locks are never evicted (the database constraint, not these locks, guarantees idempotency).
 - Single currency per transfer; no FX.
 - Failed transfers are not recorded, so retrying a failed key re-executes it.
 
 ## Roadmap
 
 - [x] Spring Boot REST API (`POST /transfers` with an `Idempotency-Key` header)
-- [ ] PostgreSQL + Flyway; `UNIQUE(idempotency_key)`; `SELECT ... FOR UPDATE` with the same lock ordering
+- [x] PostgreSQL + Flyway; `UNIQUE(idempotency_key)`; `SELECT ... FOR UPDATE` with the same lock ordering
 - [ ] JUnit 5 + Testcontainers, GitHub Actions CI

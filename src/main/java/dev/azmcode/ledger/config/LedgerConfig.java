@@ -2,6 +2,7 @@ package dev.azmcode.ledger.config;
 
 import dev.azmcode.ledger.repository.*;
 import dev.azmcode.ledger.service.AccountService;
+import dev.azmcode.ledger.service.Atomic;
 import dev.azmcode.ledger.service.TransferService;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
@@ -27,7 +28,6 @@ public class LedgerConfig {
         return new InMemoryAccountRepository();
     }
 
-    // TEMPORARY: transfers stay in-memory-only until the JDBC transfer path lands (patch 2b-2b).
     @Bean
     @Profile("!postgres")
     TransferRepository transferRepository() {
@@ -40,15 +40,21 @@ public class LedgerConfig {
         return new InMemoryLedgerRepository();
     }
 
+    /** In-memory repositories need no transaction; the postgres profile supplies a real one. */
+    @Bean
+    @Profile("!postgres")
+    Atomic atomic() {
+        return Atomic.NONE;
+    }
+
     @Bean
     AccountService accountService(AccountRepository accounts, LedgerRepository ledger) {
         return new AccountService(accounts, ledger);
     }
 
     @Bean
-    @Profile("!postgres")
     TransferService transferService(AccountRepository accounts, TransferRepository transfers,
-                                    LedgerRepository ledger, Clock clock) {
-        return new TransferService(accounts, transfers, ledger, clock);
+                                    LedgerRepository ledger, Clock clock, Atomic atomic) {
+        return new TransferService(accounts, transfers, ledger, clock, atomic);
     }
 }

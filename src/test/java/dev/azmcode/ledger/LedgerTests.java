@@ -2,6 +2,7 @@ package dev.azmcode.ledger;
 
 import dev.azmcode.ledger.domain.*;
 import dev.azmcode.ledger.repository.*;
+import dev.azmcode.ledger.service.Atomic;
 import dev.azmcode.ledger.service.TransferService;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -237,6 +238,74 @@ public class LedgerTests {
             eq(30, rejected.get(), "rest rejected");
             eq(idr("0.00"), balanceOf("A"), "A drained, not negative");
             eq(idr("100.00"), balanceOf("B"), "B received everything");
+        });
+
+        tests.put("accounts are locked in ascending id order whichever side sends", () -> {
+            List<String> order = new CopyOnWriteArrayList<>();
+            AccountRepository spy = new InMemoryAccountRepository() {
+                @Override public java.util.Optional<Account> findByIdForUpdate(String id) {
+                    order.add(id);
+                    return super.findByIdForUpdate(id);
+                }
+            };
+            TransferService svc = new TransferService(spy, transfers, ledger, Clock.systemUTC());
+            spy.save(new Account("A", idr("100.00"))); spy.save(new Account("B", idr("100.00")));
+            svc.transfer(cmd("k1", "A", "B", "1.00"));
+            svc.transfer(cmd("k2", "B", "A", "1.00"));
+            eq(List.of("A", "B", "A", "B"), order, "lock order is A then B in both directions");
+        });
+
+        tests.put("whole transfer runs inside one atomic unit", () -> {
+            AtomicInteger runs = new AtomicInteger();
+            Atomic spy = new Atomic() {
+                @Override public <T> T execute(java.util.function.Supplier<T> work) {
+                    runs.incrementAndGet();
+                    return work.get();
+                }
+            };
+            TransferService svc = new TransferService(accounts, transfers, ledger, Clock.systemUTC(), spy);
+            open("A", "100.00"); open("B", "0.00");
+            svc.transfer(cmd("k1", "A", "B", "10.00"));
+            throwsA(InsufficientFundsException.class, () -> svc.transfer(cmd("k2", "A", "B", "999.00")), "overdraw");
+            eq(2, runs.get(), "one atomic unit per transfer call, failed ones included");
+        });
+
+        tests.put("lost idempotency race returns the winner and writes nothing", () -> {
+            open("A", "1000.00"); open("B", "0.00");
+            // Simulates another instance committing the same key between our check and our insert.
+            Transfer winner = new Transfer("winner-id", "race", "A", "B", idr("100.00"), Clock.systemUTC().instant());
+            TransferRepository racing = new InMemoryTransferRepository() {
+                private boolean raced;
+                @Override public java.util.Optional<Transfer> findByIdempotencyKey(String key) {
+                    return raced ? java.util.Optional.of(winner) : java.util.Optional.empty();
+                }
+                @Override public boolean insertIfAbsent(Transfer t) {
+                    raced = true;
+                    return false;
+                }
+            };
+            TransferService svc = new TransferService(accounts, racing, ledger, Clock.systemUTC());
+            eq("winner-id", svc.transfer(cmd("race", "A", "B", "100.00")).id(), "winner is returned");
+            eq(0, ledger.findAll().size(), "loser writes no ledger entries");
+        });
+
+        tests.put("lost idempotency race with a different payload is a conflict", () -> {
+            open("A", "1000.00"); open("B", "0.00");
+            Transfer winner = new Transfer("winner-id", "race", "A", "B", idr("100.00"), Clock.systemUTC().instant());
+            TransferRepository racing = new InMemoryTransferRepository() {
+                private boolean raced;
+                @Override public java.util.Optional<Transfer> findByIdempotencyKey(String key) {
+                    return raced ? java.util.Optional.of(winner) : java.util.Optional.empty();
+                }
+                @Override public boolean insertIfAbsent(Transfer t) {
+                    raced = true;
+                    return false;
+                }
+            };
+            TransferService svc = new TransferService(accounts, racing, ledger, Clock.systemUTC());
+            throwsA(IdempotencyConflictException.class,
+                    () -> svc.transfer(cmd("race", "A", "B", "200.00")), "different amount");
+            eq(0, ledger.findAll().size(), "no ledger entries");
         });
 
         int failed = 0;

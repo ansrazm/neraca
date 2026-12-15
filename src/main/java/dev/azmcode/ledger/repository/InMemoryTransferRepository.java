@@ -9,7 +9,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public class InMemoryTransferRepository implements TransferRepository {
     private final Map<String, Transfer> byKey = new ConcurrentHashMap<>();
 
-    @Override public void save(Transfer transfer) { byKey.put(transfer.idempotencyKey(), transfer); }
+    @Override public boolean insertIfAbsent(Transfer transfer) {
+        return byKey.putIfAbsent(transfer.idempotencyKey(), transfer) == null;
+    }
 
     @Override public Optional<Transfer> findByIdempotencyKey(String key) { return Optional.ofNullable(byKey.get(key)); }
 
